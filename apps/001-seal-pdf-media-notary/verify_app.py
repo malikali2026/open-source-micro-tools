@@ -25,6 +25,23 @@ def main() -> int:
     tampered = bytearray(sample_doc)
     tampered[42] ^= 0xFF
     assert verify_notary_envelope(bytes(tampered), envelope, block_size=1024) is False
+
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    engine_path = Path(__file__).with_name("engine.py")
+    proc = subprocess.run(
+        [sys.executable, str(engine_path), "--json"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    parsed = json.loads(proc.stdout)
+    for key in ("schema", "payload_sha256", "rfc6962_merkle_root", "envelope_digest", "normalized_metadata"):
+        assert key in parsed, f"Missing expected key: {key}"
+
     print("[PASS] 001-seal-pdf-media-notary verified (RFC 6962 Merkle root + EXIF transpose + tamper rejection, exit code 0).")
     return 0
 

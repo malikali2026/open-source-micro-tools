@@ -90,3 +90,38 @@ def verify_notary_envelope(payload: bytes, envelope: dict[str, Any], block_size:
         f"{envelope['payload_sha256']}:{envelope['rfc6962_merkle_root']}:".encode("utf-8") + meta_canonical
     ).hexdigest()
     return expected == envelope.get("envelope_digest")
+
+
+def _build_parser():
+    import argparse
+
+    parser = argparse.ArgumentParser(description="001-seal-pdf-media-notary CLI")
+    parser.add_argument("file_path", nargs="?", help="Optional file path to notarize")
+    parser.add_argument("--block-size", type=int, default=4096, help="Merkle chunk block size in bytes")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Emit notary receipt as JSON on stdout")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+
+    if args.file_path:
+        with open(args.file_path, "rb") as fh:
+            payload = fh.read()
+        source_name = args.file_path
+    else:
+        payload = b"sample notary payload"
+        source_name = "stdin-or-default"
+
+    envelope = notarize_artifact(payload, {"Source": source_name}, block_size=args.block_size)
+
+    if args.as_json:
+        print(json.dumps(envelope, ensure_ascii=False, indent=2))
+    else:
+        print(f"schema={envelope['schema']} payload_sha256={envelope['payload_sha256']} merkle_root={envelope['rfc6962_merkle_root']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
